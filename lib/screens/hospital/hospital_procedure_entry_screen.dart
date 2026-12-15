@@ -1,375 +1,303 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:flutter/services.dart';
 
-import '../../core/theme.dart';
+import '../../routes/routes.dart';
+import '../../widgets/patient_search_input_field.dart';
+import 'hospital_invoice_style.dart';
+import 'hospital_sample_beds.dart';
+import 'hospital_services.dart';
+import 'hospital_top_nav.dart';
+
 class HospitalProcedureEntryScreen extends StatefulWidget {
   const HospitalProcedureEntryScreen({super.key});
 
   @override
-  State<HospitalProcedureEntryScreen> createState() => _HospitalProcedureEntryScreenState();
+  State<HospitalProcedureEntryScreen> createState() =>
+      _HospitalProcedureEntryScreenState();
 }
 
-class _HospitalProcedureEntryScreenState extends State<HospitalProcedureEntryScreen> {
-  final _admissionSearchCtrl = TextEditingController();
-  final _patientNameCtrl = TextEditingController(text: 'Jane Doe');
-  final _patientPhoneCtrl = TextEditingController(text: '01711-000000');
-  final _admissionDateCtrl = TextEditingController(text: '24/03/2026');
-  final _currentBedCtrl = TextEditingController(text: 'B-12');
-  final _currentBedTypeCtrl = TextEditingController(text: 'General');
-  final _serviceSearchCtrl = TextEditingController();
+class _ProcedureRow {
+  _ProcedureRow({required this.id, required this.name, this.charge = 0});
 
-  final List<_ServiceRow> _services = [
-    _ServiceRow(code: 'SV-101', name: 'Nursing Charge', amount: 500, qty: 1),
-    _ServiceRow(code: 'SV-205', name: 'Operation Theatre', amount: 1500, qty: 1),
-  ];
+  final String id;
+  final String name;
+  double charge;
+  int qty = 1;
 
-  final _searchResults = List.generate(
-    6,
-    (i) => {
-      'admission': 'ADM-2601$i',
-      'patient': 'Patient $i',
-      'pid': 'P-2601$i',
-      'phone': '01711-000$i',
-      'currentBed': 'B-$i',
-      'currentType': i.isEven ? 'General' : 'Private',
-    },
-  );
+  double get price => charge * qty;
+}
 
-  final _serviceResults = List.generate(
-    5,
-    (i) => {
-      'code': 'SV-30$i',
-      'name': 'Service ${i + 1}',
-      'amount': 400 + i * 100,
-    },
-  );
+class _HospitalProcedureEntryScreenState
+    extends State<HospitalProcedureEntryScreen> {
+  static const _minRows = 11;
+  static const _columns = {
+    0: FlexColumnWidth(1.3),
+    1: FlexColumnWidth(4.4),
+    2: FlexColumnWidth(1.4),
+    3: FlexColumnWidth(0.9),
+    4: FlexColumnWidth(1.4),
+    5: FlexColumnWidth(0.6),
+  };
+
+  final _admissionCtrl = TextEditingController();
+  final _searchCtrl = TextEditingController();
+  final _nameCtrl = TextEditingController();
+  final _admissionNode = FocusNode();
+  final _searchNode = FocusNode();
+  final _nameNode = FocusNode();
+
+  SampleAdmission? _admission;
+  final List<_ProcedureRow> _rows = [];
 
   @override
   void dispose() {
-    _admissionSearchCtrl.dispose();
-    _patientNameCtrl.dispose();
-    _patientPhoneCtrl.dispose();
-    _admissionDateCtrl.dispose();
-    _currentBedCtrl.dispose();
-    _currentBedTypeCtrl.dispose();
-    _serviceSearchCtrl.dispose();
+    _admissionCtrl.dispose();
+    _searchCtrl.dispose();
+    _nameCtrl.dispose();
+    _admissionNode.dispose();
+    _searchNode.dispose();
+    _nameNode.dispose();
     super.dispose();
   }
 
-  num get _totalCost => _services.fold<num>(0, (sum, s) => sum + s.amount * s.qty);
+  double get _total => _rows.fold(0, (sum, row) => sum + row.price);
+
+  String _money(double value) => value.toStringAsFixed(0);
+
+  // ---- Actions ------------------------------------------------------------
+
+  void _selectAdmission(int index) {
+    final admission = sampleAdmissions[index];
+    setState(() {
+      _admission = admission;
+      _admissionCtrl.text = admission.number;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _searchNode.requestFocus();
+    });
+  }
+
+  void _addService(int index) {
+    final (name, _, id, _, _) = sampleServices[index];
+    setState(() {
+      _searchCtrl.clear();
+      // Picking the same service again raises its quantity.
+      final existing = _rows.where((r) => r.id == id);
+      if (existing.isEmpty) {
+        _rows.add(
+          _ProcedureRow(
+            id: id,
+            name: name,
+            charge: sampleServiceCharges[id] ?? 0,
+          ),
+        );
+      } else {
+        existing.first.qty++;
+      }
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _searchNode.requestFocus();
+    });
+  }
+
+  void _addManualService(String text) {
+    final name = text.trim();
+    if (name.isEmpty) return;
+    setState(() {
+      _rows.add(_ProcedureRow(id: '', name: name));
+      _nameCtrl.clear();
+    });
+    _nameNode.requestFocus();
+  }
+
+  void _showMessage(String text, Color color) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text), backgroundColor: color));
+  }
+
+  bool _validate() {
+    final missing = [
+      if (_admission == null) 'Patient',
+      if (_rows.isEmpty) 'Service',
+    ];
+    if (missing.isEmpty) return true;
+    _showMessage('Please add: ${missing.join(', ')}', Colors.red.shade700);
+    return false;
+  }
+
+  // TODO: save and print through the backend once the procedure API exists.
+  void _saveAndPrint() {
+    if (!_validate()) return;
+    _showMessage(
+      'Design preview only, nothing was saved or printed.',
+      invoiceBlue,
+    );
+  }
+
+  void _saveAndContinue() {
+    if (!_validate()) return;
+    _showMessage(
+      'Design preview only, nothing was saved.',
+      const Color(0xFF10B981),
+    );
+    setState(() {
+      _admission = null;
+      _rows.clear();
+      _admissionCtrl.clear();
+      _searchCtrl.clear();
+      _nameCtrl.clear();
+    });
+    _admissionNode.requestFocus();
+  }
+
+  void _exit() =>
+      Navigator.of(context).pushReplacementNamed(AppRoutes.dashboard);
+
+  // ---- UI -----------------------------------------------------------------
+
+  Widget _table() => InvoiceTable(
+    columnWidths: _columns,
+    header: const TableRow(
+      children: [
+        InvoiceCell('Ser. ID', header: true),
+        InvoiceCell('Service Name', header: true),
+        InvoiceCell('Charge', header: true, right: true),
+        InvoiceCell('Qty', header: true, right: true),
+        InvoiceCell('Price', header: true, right: true),
+        InvoiceCell(''),
+      ],
+    ),
+    rows: [
+      for (final row in _rows)
+        TableRow(
+          key: ObjectKey(row),
+          children: [
+            InvoiceCell(row.id),
+            InvoiceCell(row.name),
+            InvoiceNumberCell(
+              value: row.charge.round(),
+              onChanged: (v) => setState(() => row.charge = v.toDouble()),
+            ),
+            InvoiceNumberCell(
+              value: row.qty,
+              onChanged: (v) => setState(() => row.qty = v),
+            ),
+            InvoiceCell(_money(row.price), right: true),
+            InkWell(
+              onTap: () => setState(() => _rows.remove(row)),
+              child: const Icon(Icons.close, size: 18, color: Colors.red),
+            ),
+          ],
+        ),
+      for (var i = _rows.length; i < _minRows; i++)
+        TableRow(children: [for (var c = 0; c < 6; c++) const InvoiceCell('')]),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
+    final admission = _admission;
     return Scaffold(
-      backgroundColor: AppColors.light,
-      body: SafeArea(
-        child: Row(
-          children: [
-            const SizedBox.shrink(),
+      backgroundColor: invoiceBackground,
+      appBar: AppBar(
+        toolbarHeight: 0,
+        automaticallyImplyLeading: false,
+        bottom: const HospitalTopNav(active: AppRoutes.hospitalProcedureEntry),
+      ),
+      body: InvoicePage(
+        title: 'Procedure Entry',
+        children: [
+          InvoiceRow([
             Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
+              flex: 2,
+              child: PatientSearchInputField(
+                controller: _admissionCtrl,
+                focusNode: _admissionNode,
+                autofocus: true,
+                decoration: invoiceDecoration(
+                  'Admitted Patient Search',
+                  suffix: const Icon(Icons.search, size: 20),
+                ),
+                patients: [
+                  for (final a in sampleAdmissions)
+                    (a.patient, a.phone, a.number, a.bed.number, a.date),
+                ],
+                onSelect: _selectAdmission,
+              ),
+            ),
+            InvoiceInfo('Patient Name', admission?.patient, flex: 2),
+            InvoiceInfo('Phone', admission?.phone),
+          ]),
+          const SizedBox(height: 6),
+          InvoiceRow([
+            InvoiceInfo('Admission No', admission?.number),
+            InvoiceInfo('Admission Date', admission?.date),
+            InvoiceInfo('Bed No', admission?.bed.number),
+            InvoiceInfo('Bed Type', admission?.bed.type),
+          ]),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Procedure Entry',
-                        style: GoogleFonts.montserrat(fontWeight: FontWeight.w800, fontSize: 22, color: AppColors.primary)),
-                    const SizedBox(height: 12),
-                    Expanded(
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          final isWide = constraints.maxWidth > 1200;
-                          return Flex(
-                            direction: isWide ? Axis.horizontal : Axis.vertical,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                flex: 3,
-                                child: SingleChildScrollView(
-                                  child: Column(
-                                    children: [
-                                      _patientCard(),
-                                      const SizedBox(height: 12),
-                                      _servicesCard(),
-                                      const SizedBox(height: 12),
-                                      _recordButton(),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              SizedBox(width: isWide ? 12 : 0, height: isWide ? 0 : 12),
-                              Expanded(
-                                flex: 2,
-                                child: Column(
-                                  children: [
-                                    _searchResultsCard(),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          );
-                        },
+                    InvoiceRow([
+                      Expanded(
+                        child: SearchInputField(
+                          controller: _searchCtrl,
+                          focusNode: _searchNode,
+                          nextFocusOnEmpty: _nameNode,
+                          decoration: invoiceDecoration(
+                            'Service Search',
+                            suffix: const Icon(Icons.search, size: 20),
+                          ),
+                          items: sampleServices,
+                          onSelect: _addService,
+                          dialogBuilder: showHospitalServiceDialog,
+                        ),
                       ),
-                    ),
+                      Expanded(
+                        child: TextField(
+                          controller: _nameCtrl,
+                          focusNode: _nameNode,
+                          decoration: invoiceDecoration('Service Name'),
+                          onSubmitted: _addManualService,
+                        ),
+                      ),
+                    ]),
+                    const SizedBox(height: 5),
+                    _table(),
                   ],
                 ),
               ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _patientCard() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Patient Details', style: GoogleFonts.montserrat(fontWeight: FontWeight.w800, color: AppColors.primary)),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    children: [
-                      _rowInput('Admission No *', _admissionSearchCtrl, hint: 'Search admission...'),
-                      _rowInput('Patient Name', _patientNameCtrl, readOnly: true),
-                      _rowInput('Contact', _patientPhoneCtrl, readOnly: true),
-                      _rowInput('Admission Date', _admissionDateCtrl, readOnly: true),
-                    ],
+              const SizedBox(width: 8),
+              InvoiceSummaryPanel(
+                children: [
+                  InvoiceSummaryRow(
+                    'Items',
+                    InvoiceValueBox('${_rows.length}'),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    children: [
-                      _rowInput('Current Bed', _currentBedCtrl, readOnly: true),
-                      _rowInput('Bed Type', _currentBedTypeCtrl, readOnly: true),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _servicesCard() {
-    return Card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Row(
-              children: [
-                Text('Hospital Services', style: GoogleFonts.montserrat(fontWeight: FontWeight.w800)),
-                const Spacer(),
-                SizedBox(
-                  width: 260,
-                  child: TextField(
-                    controller: _serviceSearchCtrl,
-                    decoration: const InputDecoration(hintText: 'Search hospital services...', isDense: true),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const Divider(height: 1),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: DataTable(
-              columns: const [
-                DataColumn(label: Text('Code')),
-                DataColumn(label: Text('Service Name')),
-                DataColumn(label: Text('Amount')),
-                DataColumn(label: Text('Quantity')),
-                DataColumn(label: Text('Total')),
-                DataColumn(label: SizedBox()),
-              ],
-              rows: _services
-                  .asMap()
-                  .entries
-                  .map(
-                    (entry) => DataRow(
-                      cells: [
-                        DataCell(Text(entry.value.code)),
-                        DataCell(Text(entry.value.name)),
-                        DataCell(_amountField(entry.key)),
-                        DataCell(_qtyField(entry.key)),
-                        DataCell(Text('৳${(entry.value.amount * entry.value.qty).toStringAsFixed(0)}')),
-                        DataCell(IconButton(
-                          icon: const Icon(Icons.close, color: Colors.red),
-                          onPressed: () => setState(() => _services.removeAt(entry.key)),
-                        )),
-                      ],
+                  InvoiceSummaryRow(
+                    'Total',
+                    InvoiceValueBox(
+                      _money(_total),
+                      background: const Color(0xFFD7F5D7),
                     ),
-                  )
-                  .toList(),
-            ),
-          ),
-          const Divider(height: 1),
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                Text('Total', style: GoogleFonts.poppins(fontWeight: FontWeight.w700)),
-                const SizedBox(width: 12),
-                SizedBox(
-                  width: 140,
-                  child: TextField(
-                    readOnly: true,
-                    textAlign: TextAlign.right,
-                    decoration: InputDecoration(isDense: true, hintText: _totalCost.toStringAsFixed(0)),
                   ),
-                )
-              ],
-            ),
-          )
-        ],
-      ),
-    );
-  }
-
-  Widget _amountField(int index) {
-    return SizedBox(
-      width: 90,
-      child: TextField(
-        controller: TextEditingController(text: _services[index].amount.toStringAsFixed(0)),
-        keyboardType: TextInputType.number,
-        onChanged: (v) {
-          final val = double.tryParse(v) ?? _services[index].amount;
-          setState(() => _services[index] = _services[index].copyWith(amount: val));
-        },
-        decoration: const InputDecoration(isDense: true),
-      ),
-    );
-  }
-
-  Widget _qtyField(int index) {
-    return SizedBox(
-      width: 70,
-      child: TextField(
-        controller: TextEditingController(text: _services[index].qty.toString()),
-        keyboardType: TextInputType.number,
-        onChanged: (v) {
-          final val = int.tryParse(v) ?? _services[index].qty;
-          setState(() => _services[index] = _services[index].copyWith(qty: val));
-        },
-        decoration: const InputDecoration(isDense: true),
-      ),
-    );
-  }
-
-  Widget _recordButton() {
-    final canSave = _services.isNotEmpty;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Center(
-        child: ElevatedButton.icon(
-          onPressed: canSave ? () {} : null,
-          icon: const Icon(Icons.save),
-          label: const Text('Record Procedure'),
-        ),
-      ),
-    );
-  }
-
-  Widget _searchResultsCard() {
-    return Card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: AppColors.primary,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-            ),
-            child: Text('Search Results', style: GoogleFonts.montserrat(color: Colors.white, fontWeight: FontWeight.w800)),
-          ),
-          SizedBox(
-            height: 350,
-            child: ListView(
-              children: [
-                ..._searchResults.map((r) => ListTile(
-                      dense: true,
-                      onTap: () {},
-                      title: Text(r['patient']!, style: GoogleFonts.montserrat(fontWeight: FontWeight.w700)),
-                      subtitle: Text('${r['pid']} · ${r['phone']} · Bed: ${r['currentBed']}'),
-                      trailing: Chip(
-                        label: Text(r['admission']!, style: const TextStyle(color: Colors.white, fontSize: 11)),
-                        backgroundColor: AppColors.primary,
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                    )),
-                ..._serviceResults.map((s) => ListTile(
-                      dense: true,
-                      onTap: () {
-                        final amount = (s['amount'] as num).toDouble();
-                        setState(() {
-                          _services.add(_ServiceRow(code: s['code'] as String, name: s['name'] as String, amount: amount, qty: 1));
-                        });
-                      },
-                      title: Text('${s['code']} - ${s['name']}', style: GoogleFonts.montserrat(fontWeight: FontWeight.w700)),
-                      trailing: Text('৳${s['amount']}', style: GoogleFonts.manrope(fontWeight: FontWeight.w800, color: Colors.green)),
-                    )),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _rowInput(String label, TextEditingController ctrl,
-      {String? hint, bool readOnly = false, TextInputType? keyboardType}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        children: [
-          SizedBox(width: 120, child: Text(label, style: GoogleFonts.manrope(fontWeight: FontWeight.w700))),
-          const SizedBox(width: 6),
-          Expanded(
-            child: TextField(
-              controller: ctrl,
-              readOnly: readOnly,
-              keyboardType: keyboardType,
-              decoration: InputDecoration(hintText: hint ?? label, isDense: true),
-            ),
+                  const SizedBox(height: 8),
+                  InvoiceActions(
+                    onSaveAndPrint: _saveAndPrint,
+                    onSaveAndContinue: _saveAndContinue,
+                    onExit: _exit,
+                  ),
+                ],
+              ),
+            ],
           ),
         ],
       ),
     );
   }
 }
-
-class _ServiceRow {
-  const _ServiceRow({
-    required this.code,
-    required this.name,
-    required this.amount,
-    required this.qty,
-  });
-
-  final String code;
-  final String name;
-  final double amount;
-  final int qty;
-
-  _ServiceRow copyWith({double? amount, int? qty}) => _ServiceRow(
-        code: code,
-        name: name,
-        amount: amount ?? this.amount,
-        qty: qty ?? this.qty,
-      );
-}
-
-

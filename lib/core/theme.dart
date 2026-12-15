@@ -16,6 +16,8 @@ class AppColors {
 }
 
 class AppTheme {
+  /// Height of every single-line input field.
+  static const double inputHeight = 40;
   static ThemeData get light {
     final baseText = GoogleFonts.interTextTheme();
     final base = ThemeData(
@@ -82,7 +84,17 @@ class AppTheme {
               ? const Color(0xFFFFE0E0)
               : const Color(0xFFF5F7FA),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        constraints: const BoxConstraints(minHeight: inputHeight),
+        prefixIconConstraints: const BoxConstraints(
+          minWidth: 36,
+          minHeight: 36,
+        ),
+        suffixIconConstraints: const BoxConstraints(
+          minWidth: 36,
+          minHeight: 36,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
           borderSide: BorderSide(color: Colors.grey.shade300),

@@ -1,320 +1,237 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
-import '../../core/theme.dart';
+import '../../routes/routes.dart';
+import '../../widgets/patient_search_input_field.dart';
+import 'hospital_invoice_style.dart';
+import 'hospital_sample_beds.dart';
+import 'hospital_top_nav.dart';
+
 class HospitalAdvanceCollectionScreen extends StatefulWidget {
   const HospitalAdvanceCollectionScreen({super.key});
 
   @override
-  State<HospitalAdvanceCollectionScreen> createState() => _HospitalAdvanceCollectionScreenState();
+  State<HospitalAdvanceCollectionScreen> createState() =>
+      _HospitalAdvanceCollectionScreenState();
 }
 
-class _HospitalAdvanceCollectionScreenState extends State<HospitalAdvanceCollectionScreen> {
-  final _admissionSearchCtrl = TextEditingController();
-  final _patientNameCtrl = TextEditingController(text: 'Jane Doe');
-  final _patientPhoneCtrl = TextEditingController(text: '01711-000000');
-  final _admissionDateCtrl = TextEditingController(text: '24/03/2026');
-  final _currentBedCtrl = TextEditingController(text: 'B-12');
-  final _currentBedTypeCtrl = TextEditingController(text: 'General');
-  final _advanceAmountCtrl = TextEditingController(text: '0');
-  final _remarksCtrl = TextEditingController();
+class _HospitalAdvanceCollectionScreenState
+    extends State<HospitalAdvanceCollectionScreen> {
+  static const _minRows = 11;
+  static const _columns = {
+    0: FlexColumnWidth(1.6),
+    1: FlexColumnWidth(1.6),
+    2: FlexColumnWidth(4),
+    3: FlexColumnWidth(1.4),
+  };
 
-  final _searchResults = List.generate(
-    6,
-    (i) => {
-      'admission': 'ADM-2601$i',
-      'patient': 'Patient $i',
-      'pid': 'P-2601$i',
-      'phone': '01711-000$i',
-      'currentBed': 'B-$i',
-      'currentType': i.isEven ? 'General' : 'Private',
-    },
-  );
+  final _searchCtrl = TextEditingController();
+  final _amountCtrl = TextEditingController();
+  final _remarksCtrl = TextEditingController();
+  final _searchNode = FocusNode();
+  final _amountNode = FocusNode();
+  final _remarksNode = FocusNode();
+
+  SampleAdmission? _admission;
 
   @override
   void dispose() {
-    _admissionSearchCtrl.dispose();
-    _patientNameCtrl.dispose();
-    _patientPhoneCtrl.dispose();
-    _admissionDateCtrl.dispose();
-    _currentBedCtrl.dispose();
-    _currentBedTypeCtrl.dispose();
-    _advanceAmountCtrl.dispose();
+    _searchCtrl.dispose();
+    _amountCtrl.dispose();
     _remarksCtrl.dispose();
+    _searchNode.dispose();
+    _amountNode.dispose();
+    _remarksNode.dispose();
     super.dispose();
   }
 
+  // ---- Data ---------------------------------------------------------------
+
+  /// Earlier advances of the selected patient. Sample data.
+  List<(String, String, String, double)> get _history =>
+      _admission?.advances ?? const [];
+
+  double get _previous => _history.fold(0, (sum, row) => sum + row.$4);
+  double get _amount => double.tryParse(_amountCtrl.text) ?? 0;
+
+  String _money(double value) => value.toStringAsFixed(0);
+
+  // ---- Actions ------------------------------------------------------------
+
+  void _selectAdmission(int index) {
+    final admission = sampleAdmissions[index];
+    setState(() {
+      _admission = admission;
+      _searchCtrl.text = admission.number;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _amountNode.requestFocus();
+    });
+  }
+
+  void _showMessage(String text, Color color) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text), backgroundColor: color));
+  }
+
+  bool _validate() {
+    final missing = [
+      if (_admission == null) 'Patient',
+      if (_amount <= 0) 'Advance Amount',
+    ];
+    if (missing.isEmpty) return true;
+    _showMessage('Please fill: ${missing.join(', ')}', Colors.red.shade700);
+    return false;
+  }
+
+  // TODO: save and print through the backend once the advance API exists.
+  void _saveAndPrint() {
+    if (!_validate()) return;
+    _showMessage(
+      'Design preview only, nothing was saved or printed.',
+      const Color(0xFF0F6DDC),
+    );
+  }
+
+  void _saveAndContinue() {
+    if (!_validate()) return;
+    _showMessage(
+      'Design preview only, nothing was saved.',
+      const Color(0xFF10B981),
+    );
+    setState(() {
+      _admission = null;
+      _searchCtrl.clear();
+      _amountCtrl.clear();
+      _remarksCtrl.clear();
+    });
+    _searchNode.requestFocus();
+  }
+
+  void _exit() =>
+      Navigator.of(context).pushReplacementNamed(AppRoutes.dashboard);
+
+  // ---- UI -----------------------------------------------------------------
+
+  Widget _table() {
+    final history = _history;
+    return InvoiceTable(
+      columnWidths: _columns,
+      header: const TableRow(
+        children: [
+          InvoiceCell('Receipt No', header: true),
+          InvoiceCell('Date', header: true),
+          InvoiceCell('Remarks', header: true),
+          InvoiceCell('Amount', header: true, right: true),
+        ],
+      ),
+      rows: [
+        for (final (receipt, date, remarks, amount) in history)
+          TableRow(
+            children: [
+              InvoiceCell(receipt),
+              InvoiceCell(date),
+              InvoiceCell(remarks),
+              InvoiceCell(_money(amount), right: true),
+            ],
+          ),
+        for (var i = history.length; i < _minRows; i++)
+          TableRow(
+            children: [for (var c = 0; c < 4; c++) const InvoiceCell('')],
+          ),
+      ],
+    );
+  }
+
+  Widget _summaryPanel() => InvoiceSummaryPanel(
+    children: [
+      InvoiceSummaryRow('Previous', InvoiceValueBox(_money(_previous))),
+      InvoiceSummaryRow(
+        'Advance',
+        InvoiceAmountBox(
+          controller: _amountCtrl,
+          focusNode: _amountNode,
+          onChanged: () => setState(() {}),
+          onSubmitted: _remarksNode.requestFocus,
+        ),
+      ),
+      InvoiceSummaryRow(
+        'Total',
+        InvoiceValueBox(
+          _money(_previous + _amount),
+          background: const Color(0xFFD7F5D7),
+        ),
+      ),
+      const SizedBox(height: 8),
+      TextField(
+        controller: _remarksCtrl,
+        focusNode: _remarksNode,
+        maxLines: 3,
+        decoration: invoiceDecoration('Remarks'),
+      ),
+      const SizedBox(height: 10),
+      InvoiceActions(
+        onSaveAndPrint: _saveAndPrint,
+        onSaveAndContinue: _saveAndContinue,
+        onExit: _exit,
+      ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
+    final admission = _admission;
     return Scaffold(
-      backgroundColor: AppColors.light,
-      body: SafeArea(
-        child: Row(
-          children: [
-            const SizedBox.shrink(),
+      backgroundColor: invoiceBackground,
+      appBar: AppBar(
+        toolbarHeight: 0,
+        automaticallyImplyLeading: false,
+        bottom: const HospitalTopNav(
+          active: AppRoutes.hospitalAdvanceCollection,
+        ),
+      ),
+      body: InvoicePage(
+        title: 'Advance Collection',
+        children: [
+          InvoiceRow([
             Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Advance Collection',
-                        style: GoogleFonts.montserrat(fontWeight: FontWeight.w800, fontSize: 22, color: AppColors.primary)),
-                    const SizedBox(height: 12),
-                    Expanded(
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          final isWide = constraints.maxWidth > 1200;
-                          return Flex(
-                            direction: isWide ? Axis.horizontal : Axis.vertical,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                flex: 3,
-                                child: SingleChildScrollView(
-                                  child: _formCard(),
-                                ),
-                              ),
-                              SizedBox(width: isWide ? 12 : 0, height: isWide ? 0 : 12),
-                              Expanded(
-                                flex: 2,
-                                child: Column(
-                                  children: [
-                                    _searchResultsCard(),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          );
-                        },
-                      ),
-                    ),
-                  ],
+              flex: 2,
+              child: PatientSearchInputField(
+                controller: _searchCtrl,
+                focusNode: _searchNode,
+                autofocus: true,
+                decoration: invoiceDecoration(
+                  'Admitted Patient Search',
+                  suffix: const Icon(Icons.search, size: 20),
                 ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _formCard() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Advance Collection Form', style: GoogleFonts.montserrat(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 12),
-            _patientDetails(),
-            const SizedBox(height: 16),
-            _advanceDetails(),
-            const SizedBox(height: 16),
-            _summary(),
-            const SizedBox(height: 16),
-            _actionButtons(),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _patientDetails() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Patient Details', style: GoogleFonts.montserrat(fontWeight: FontWeight.w800, color: AppColors.primary)),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                children: [
-                  _rowInput('Admission No *', _admissionSearchCtrl, hint: 'Search admission...'),
-                  _rowInput('Patient Name', _patientNameCtrl, readOnly: true),
-                  _rowInput('Contact', _patientPhoneCtrl, readOnly: true),
+                patients: [
+                  for (final a in sampleAdmissions)
+                    (a.patient, a.phone, a.number, a.bed.number, a.date),
                 ],
+                onSelect: _selectAdmission,
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                children: [
-                  _rowInput('Admission Date', _admissionDateCtrl, readOnly: true),
-                  _rowInput('Current Bed', _currentBedCtrl, readOnly: true),
-                  _rowInput('Bed Type', _currentBedTypeCtrl, readOnly: true),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _advanceDetails() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Advance Collection Details', style: GoogleFonts.montserrat(fontWeight: FontWeight.w800, color: AppColors.primary)),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(child: _rowInput('Advance Amount *', _advanceAmountCtrl, hint: 'Enter amount...', keyboardType: TextInputType.number)),
-            const SizedBox(width: 12),
-            Expanded(child: _rowTextarea('Remarks', _remarksCtrl, lines: 2)),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _summary() {
-    final amount = double.tryParse(_advanceAmountCtrl.text) ?? 0;
-    return amount > 0
-        ? Card(
-            color: Colors.blue.shade50,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Collection Summary', style: GoogleFonts.montserrat(fontWeight: FontWeight.w800, color: AppColors.primary)),
-                  const SizedBox(height: 6),
-                  Text('Patient: ${_patientNameCtrl.text} (ADM-XXXX)', style: GoogleFonts.manrope(fontWeight: FontWeight.w600)),
-                  Text('Advance Amount: ৳${amount.toStringAsFixed(2)}',
-                      style: GoogleFonts.manrope(fontWeight: FontWeight.w800, color: AppColors.success)),
-                ],
-              ),
-            ),
-          )
-        : const SizedBox.shrink();
-  }
-
-  Widget _actionButtons() {
-    final amount = double.tryParse(_advanceAmountCtrl.text) ?? 0;
-    final canSave = amount > 0;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.end,
-      children: [
-        ElevatedButton.icon(
-          style: ElevatedButton.styleFrom(backgroundColor: Colors.grey.shade500),
-          onPressed: () {},
-          icon: const Icon(Icons.close),
-          label: const Text('Cancel'),
-        ),
-        const SizedBox(width: 10),
-        ElevatedButton.icon(
-          onPressed: canSave ? () {} : null,
-          icon: const Icon(Icons.save),
-          label: const Text('Save'),
-        ),
-        const SizedBox(width: 10),
-        ElevatedButton.icon(
-          style: ElevatedButton.styleFrom(backgroundColor: AppColors.success),
-          onPressed: canSave ? () {} : null,
-          icon: const Icon(Icons.print),
-          label: const Text('Save & Print'),
-        ),
-      ],
-    );
-  }
-
-  Widget _searchResultsCard() {
-    return Card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: AppColors.primary,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-            ),
-            child: Text('Search Results', style: GoogleFonts.montserrat(color: Colors.white, fontWeight: FontWeight.w800)),
-          ),
-          SizedBox(
-            height: 320,
-            child: _searchResults.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.search, color: Colors.grey.shade500, size: 42),
-                        Text('No results found', style: GoogleFonts.manrope(color: Colors.grey.shade700)),
-                        Text('Search for admissions to collect advance', style: GoogleFonts.manrope(color: Colors.grey.shade500)),
-                      ],
-                    ),
-                  )
-                : ListView.builder(
-                    itemCount: _searchResults.length,
-                    itemBuilder: (context, i) {
-                      final r = _searchResults[i];
-                      return ListTile(
-                        dense: true,
-                        onTap: () {},
-                        title: Text(r['patient']!, style: GoogleFonts.montserrat(fontWeight: FontWeight.w700)),
-                        subtitle: Text('${r['pid']} · ${r['phone']}'),
-                        trailing: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(r['admission']!, style: GoogleFonts.manrope(fontWeight: FontWeight.w700)),
-                            Text('Bed: ${r['currentBed']} (${r['currentType']})', style: GoogleFonts.manrope(color: Colors.black54)),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _rowInput(String label, TextEditingController ctrl,
-      {String? hint, bool readOnly = false, TextInputType? keyboardType}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        children: [
-          SizedBox(width: 120, child: Text(label, style: GoogleFonts.manrope(fontWeight: FontWeight.w700))),
-          const SizedBox(width: 6),
-          Expanded(
-            child: TextField(
-              controller: ctrl,
-              readOnly: readOnly,
-              keyboardType: keyboardType,
-              decoration: InputDecoration(hintText: hint ?? label, isDense: true),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _rowTextarea(String label, TextEditingController ctrl, {int lines = 2}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(width: 120, child: Text(label, style: GoogleFonts.manrope(fontWeight: FontWeight.w700))),
-          const SizedBox(width: 6),
-          Expanded(
-            child: TextField(
-              controller: ctrl,
-              maxLines: lines,
-              decoration: InputDecoration(hintText: '...', isDense: true),
-            ),
+            InvoiceInfo('Patient Name', admission?.patient, flex: 2),
+            InvoiceInfo('Phone', admission?.phone),
+          ]),
+          const SizedBox(height: 6),
+          InvoiceRow([
+            InvoiceInfo('Admission No', admission?.number),
+            InvoiceInfo('Admission Date', admission?.date),
+            InvoiceInfo('Bed No', admission?.bed.number),
+            InvoiceInfo('Bed Type', admission?.bed.type),
+          ]),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: _table()),
+              const SizedBox(width: 8),
+              _summaryPanel(),
+            ],
           ),
         ],
       ),
     );
   }
 }
-
-

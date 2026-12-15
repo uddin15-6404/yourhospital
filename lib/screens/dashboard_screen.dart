@@ -14,6 +14,10 @@ import '../db/database.dart';
 const _bg = Color(0xFFF4F7FB);
 const _primary = Color(0xFF0D7C71);
 
+// TEMPORARY (design work without the backend): shows every dashboard item.
+// Set back to false to restore permission checks.
+const _skipPermissionCheck = true;
+
 class _DashboardAccessData {
   const _DashboardAccessData({
     required this.userName,
@@ -94,7 +98,7 @@ class DashboardScreen extends StatelessWidget {
           (
             icon: Icons.local_hospital_rounded,
             title: 'Hospital',
-            route: null,
+            route: AppRoutes.hospitalAdmission,
             permission: 'hospital.access',
           ),
           (
@@ -175,7 +179,7 @@ class DashboardScreen extends StatelessWidget {
           (
             icon: Icons.assessment_rounded,
             title: 'Report',
-            route: null,
+            route: AppRoutes.reports,
             permission: 'report.access',
           ),
           (
@@ -198,7 +202,9 @@ class DashboardScreen extends StatelessWidget {
 
         final accessData = snapshot.data!;
         bool canShow(String? permission) =>
-            permission == null || accessData.permissions.contains(permission);
+            _skipPermissionCheck ||
+            permission == null ||
+            accessData.permissions.contains(permission);
 
         final filteredFirstRowItems = firstRowItems
             .where((item) => canShow(item.permission))

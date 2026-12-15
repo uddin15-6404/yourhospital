@@ -12,12 +12,14 @@ class OpdServiceSearchResultsDialog extends StatefulWidget {
     required this.items,
     required this.matches,
     required this.priceByServiceId,
+    this.category = 'OPD',
   });
 
   final TextEditingController controller;
   final List<OpdServiceItem> items;
   final List<IndexedOpdServiceItem> matches;
   final Map<String, String> priceByServiceId;
+  final String category;
 
   @override
   State<OpdServiceSearchResultsDialog> createState() =>
@@ -148,8 +150,9 @@ class _OpdServiceSearchResultsDialogState
                       focusNode: _filterFocusNode,
                       autofocus: true,
                       decoration: InputDecoration(
-                        labelText: 'Search OPD Service',
-                        hintText: 'Type OPD service name or service ID',
+                        labelText: 'Search ${widget.category} Service',
+                        hintText:
+                            'Type ${widget.category} service name or service ID',
                         isDense: true,
                         prefixIcon: const Icon(Icons.search, size: 18),
                         border: OutlineInputBorder(
@@ -214,7 +217,7 @@ class _OpdServiceSearchResultsDialogState
                     child: _filtered.isEmpty
                         ? Center(
                             child: Text(
-                              'No OPD services found',
+                              'No ${widget.category} services found',
                               style: GoogleFonts.manrope(
                                 fontWeight: FontWeight.w700,
                                 color: Colors.black54,

@@ -514,7 +514,7 @@ class _ConfigPrefixScreenState extends State<ConfigPrefixScreen> {
     bool isNumber = false,
   }) {
     return SizedBox(
-      height: 36,
+      height: 40,
       child: TextField(
         controller: controller,
         keyboardType: isNumber ? TextInputType.number : TextInputType.text,
@@ -550,7 +550,7 @@ class _ConfigPrefixScreenState extends State<ConfigPrefixScreen> {
     required ValueChanged<String?> onChanged,
   }) {
     return SizedBox(
-      height: 36,
+      height: 40,
       child: DropdownButtonFormField<String>(
         initialValue: value,
         items: items,

@@ -5,7 +5,11 @@ import '../../core/theme.dart';
 import '../../routes/routes.dart';
 
 class HospitalPlaceholderScreen extends StatelessWidget {
-  const HospitalPlaceholderScreen({super.key, required this.title, this.subtitle});
+  const HospitalPlaceholderScreen({
+    super.key,
+    required this.title,
+    this.subtitle,
+  });
 
   final String title;
   final String? subtitle;
@@ -15,10 +19,17 @@ class HospitalPlaceholderScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.light,
       appBar: AppBar(
-        title: Text(title, style: GoogleFonts.montserrat(fontWeight: FontWeight.w800, color: AppColors.primary)),
+        title: Text(
+          title,
+          style: GoogleFonts.montserrat(
+            fontWeight: FontWeight.w800,
+            color: AppColors.primary,
+          ),
+        ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.of(context).pushReplacementNamed(AppRoutes.dashboard),
+          onPressed: () =>
+              Navigator.of(context).pushReplacementNamed(AppRoutes.dashboard),
         ),
       ),
       body: Center(
@@ -30,10 +41,19 @@ class HospitalPlaceholderScreen extends StatelessWidget {
               children: [
                 Icon(Icons.construction, size: 48, color: AppColors.primary),
                 const SizedBox(height: 12),
-                Text('$title page coming soon', style: GoogleFonts.montserrat(fontWeight: FontWeight.w800, fontSize: 18)),
+                Text(
+                  '$title page coming soon',
+                  style: GoogleFonts.montserrat(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 18,
+                  ),
+                ),
                 if (subtitle != null) ...[
                   const SizedBox(height: 6),
-                  Text(subtitle!, style: GoogleFonts.manrope(color: Colors.black54)),
+                  Text(
+                    subtitle!,
+                    style: GoogleFonts.manrope(color: Colors.black54),
+                  ),
                 ],
               ],
             ),
@@ -43,5 +63,3 @@ class HospitalPlaceholderScreen extends StatelessWidget {
     );
   }
 }
-
-

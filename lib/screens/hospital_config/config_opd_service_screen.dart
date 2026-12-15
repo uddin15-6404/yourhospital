@@ -579,7 +579,7 @@ class _ConfigOpdServiceScreenState extends State<ConfigOpdServiceScreen> {
                   Expanded(
                     flex: 2,
                     child: Text(
-                      '${service['charge']} BDT',
+                      '${service['charge']}',
                       style: GoogleFonts.manrope(
                         fontWeight: FontWeight.w600,
                         fontSize: 11,

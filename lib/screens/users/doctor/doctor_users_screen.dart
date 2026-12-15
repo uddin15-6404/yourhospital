@@ -185,7 +185,7 @@ class _DoctorUsersScreenState extends State<DoctorUsersScreen> {
                             _viewDetailItem(
                               'Consultation Fee',
                               doctor['consultation_fee'] != null
-                                  ? '৳${doctor['consultation_fee']}'
+                                  ? '${doctor['consultation_fee']}'
                                   : 'N/A',
                             ),
                             _viewDetailItem('Status', doctor['status']),
@@ -1720,7 +1720,7 @@ class _DoctorUsersScreenState extends State<DoctorUsersScreen> {
                                 const SizedBox(height: 2),
                                 Text(
                                   r['consultation_fee'] != null
-                                      ? 'Fee: ৳${r['consultation_fee']}'
+                                      ? 'Fee: ${r['consultation_fee']}'
                                       : 'Fee: N/A',
                                   style: GoogleFonts.manrope(
                                     fontSize: 12,

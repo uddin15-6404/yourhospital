@@ -1012,7 +1012,7 @@ class _ConfigLabTestScreenState extends State<ConfigLabTestScreen> {
                       const SizedBox(width: 16),
                       Expanded(
                         child: _buildInputField(
-                          'Charge (BDT)',
+                          'Charge',
                           chargeCtrl,
                           isNumeric: true,
                         ),

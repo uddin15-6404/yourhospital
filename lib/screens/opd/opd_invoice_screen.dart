@@ -264,7 +264,6 @@ class _OpdInvoiceScreenState extends State<OpdInvoiceScreen> {
       horizontal: 14,
       vertical: compact ? 6 : 8,
     ),
-    constraints: compact ? const BoxConstraints.tightFor(height: 30) : null,
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(10),
       borderSide: BorderSide(

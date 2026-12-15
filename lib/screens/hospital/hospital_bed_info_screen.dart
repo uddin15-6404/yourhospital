@@ -2,35 +2,40 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../core/theme.dart';
+import '../../routes/routes.dart';
+import 'hospital_sample_beds.dart';
+import 'hospital_top_nav.dart';
+
 class HospitalBedInfoScreen extends StatelessWidget {
   const HospitalBedInfoScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final beds = List.generate(
-      12,
-      (i) => {
-        'bed': 'B-${100 + i}',
-        'type': i % 3 == 0 ? 'ICU' : i.isEven ? 'Private' : 'General',
-        'status': i % 4 == 0 ? 'Occupied' : 'Available',
-        'patient': i % 4 == 0 ? 'Patient ${i + 1}' : '—',
-        'charge': 800 + i * 50,
-      },
-    );
-
     return Scaffold(
       backgroundColor: AppColors.light,
+      appBar: AppBar(
+        toolbarHeight: 0,
+        automaticallyImplyLeading: false,
+        bottom: const HospitalTopNav(active: AppRoutes.hospitalBedInfo),
+      ),
       body: SafeArea(
         child: Row(
           children: [
             const SizedBox.shrink(),
             Expanded(
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Bed Info', style: GoogleFonts.montserrat(fontWeight: FontWeight.w800, fontSize: 22, color: AppColors.primary)),
+                    Text(
+                      'Bed Info',
+                      style: GoogleFonts.montserrat(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 22,
+                        color: AppColors.primary,
+                      ),
+                    ),
                     const SizedBox(height: 12),
                     Card(
                       child: Padding(
@@ -52,9 +57,18 @@ class HospitalBedInfoScreen extends StatelessWidget {
                                 DropdownButton<String>(
                                   value: 'All',
                                   items: const [
-                                    DropdownMenuItem(value: 'All', child: Text('All')),
-                                    DropdownMenuItem(value: 'Available', child: Text('Available')),
-                                    DropdownMenuItem(value: 'Occupied', child: Text('Occupied')),
+                                    DropdownMenuItem(
+                                      value: 'All',
+                                      child: Text('All'),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 'Available',
+                                      child: Text('Available'),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 'Occupied',
+                                      child: Text('Occupied'),
+                                    ),
                                   ],
                                   onChanged: (_) {},
                                 ),
@@ -71,15 +85,25 @@ class HospitalBedInfoScreen extends StatelessWidget {
                                   DataColumn(label: Text('Patient')),
                                   DataColumn(label: Text('Charge')),
                                 ],
-                                rows: beds
+                                rows: sampleBeds
                                     .map(
                                       (b) => DataRow(
                                         cells: [
-                                          DataCell(Text(b['bed'] as String)),
-                                          DataCell(Text(b['type'] as String)),
-                                          DataCell(_statusChip(b['status'] as String)),
-                                          DataCell(Text(b['patient'] as String)),
-                                          DataCell(Text('৳${(b['charge'] as num).toStringAsFixed(0)}')),
+                                          DataCell(Text(b.number)),
+                                          DataCell(Text(b.type)),
+                                          DataCell(
+                                            _statusChip(
+                                              b.occupied
+                                                  ? 'Occupied'
+                                                  : 'Available',
+                                            ),
+                                          ),
+                                          DataCell(Text(b.patient ?? '—')),
+                                          DataCell(
+                                            Text(
+                                              '${b.charge.toStringAsFixed(0)}',
+                                            ),
+                                          ),
                                         ],
                                       ),
                                     )
@@ -111,5 +135,3 @@ class HospitalBedInfoScreen extends StatelessWidget {
     );
   }
 }
-
-

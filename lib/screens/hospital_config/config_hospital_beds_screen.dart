@@ -497,7 +497,7 @@ class _ConfigHospitalBedsScreenState extends State<ConfigHospitalBedsScreen> {
                   Expanded(
                     flex: 3,
                     child: Text(
-                      '${bed['daily_charge']} BDT',
+                      '${bed['daily_charge']}',
                       style: GoogleFonts.manrope(
                         fontWeight: FontWeight.w600,
                         fontSize: 13,

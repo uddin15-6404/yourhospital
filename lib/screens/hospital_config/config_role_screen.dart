@@ -373,7 +373,7 @@ class _ConfigRoleScreenState extends State<ConfigRoleScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: SizedBox(
-              height: 36,
+              height: 40,
               child: TextField(
                 controller: _searchCtrl,
                 textAlignVertical: TextAlignVertical.center,

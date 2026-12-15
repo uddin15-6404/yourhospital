@@ -280,7 +280,7 @@ class _ConfigInvoiceTemplateScreenState
                         const Spacer(),
                         SizedBox(
                           width: 250,
-                          height: 36,
+                          height: 40,
                           child: TextField(
                             controller: _searchCtrl,
                             textAlignVertical: TextAlignVertical.center,

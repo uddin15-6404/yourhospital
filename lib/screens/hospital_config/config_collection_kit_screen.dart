@@ -412,7 +412,7 @@ class _ConfigCollectionKitScreenState extends State<ConfigCollectionKitScreen> {
                   Expanded(
                     flex: 2,
                     child: Text(
-                      '${kit.charge} BDT',
+                      '${kit.charge}',
                       style: GoogleFonts.manrope(
                         fontWeight: FontWeight.w600,
                         fontSize: 14,
@@ -569,7 +569,7 @@ class _ConfigCollectionKitScreenState extends State<ConfigCollectionKitScreen> {
                 ),
                 const SizedBox(height: 16),
                 _buildInputField(
-                  'Collection Charge (BDT)',
+                  'Collection Charge',
                   chargeCtrl,
                   isNumeric: true,
                 ),
